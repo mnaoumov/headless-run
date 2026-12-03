@@ -56,6 +56,16 @@ internal static class BuiltInEngines
         ("wsf", "cscript")
     ];
 
+    // The script extensions of the engine whose interpreter has this file name, with or without .exe; null when no engine does.
+    internal static string[]? ExtensionsOf(string program)
+    {
+        var stem = program.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? Path.GetFileNameWithoutExtension(program) : program;
+        var row = Rows.FirstOrDefault(candidate => candidate.Path.Any(path =>
+            Path.GetFileNameWithoutExtension(path).Equals(stem, StringComparison.OrdinalIgnoreCase)
+            || candidate.Name.Equals(stem, StringComparison.OrdinalIgnoreCase)));
+        return row.Extensions;
+    }
+
     internal static IEnumerable<ConfigEntry> Entries()
     {
         foreach (var row in Rows)

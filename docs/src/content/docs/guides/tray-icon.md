@@ -5,7 +5,7 @@ sidebar:
     order: 8
 ---
 
-While the launcher waits on its job, it can show one icon of its own in the notification area, with the command line as its tooltip; several jobs show several icons. `--tray` takes an optional inline value:
+While the launcher waits on its job, it can show one icon of its own in the notification area; several jobs show several icons. The tooltip names the job: the file name of the program and its arguments. The folder is left out, and so is an interpreter in front of a script, so `"C:\Program Files\nodejs\node.exe" "C:\Scripts\sync.ts" --all` shows as `sync.ts --all`. A tooltip holds 127 characters; a longer name is cut with an ellipsis. `--tray` takes an optional inline value:
 
 1. `--tray=auto`, the default: the icon is shown when a person runs the launcher on their desktop, and not when the run has no visible desktop (session 0, a service, a task that runs whether or not the user is logged on), when Task Scheduler started it (its service process is an ancestor, directly or through the script its task runs), or with `--detach`. A scheduled task stays invisible with no flag to remember.
 2. `--tray` or `--tray=true`: always show it.
@@ -13,10 +13,12 @@ While the launcher waits on its job, it can show one icon of its own in the noti
 
 Right-click the icon for the menu:
 
-1. The command line, the start time and the child's process id.
-2. **Show output** / **Hide output**: a read-only window with the job's output, also toggled by double-clicking the icon. Closing that window only hides it; the job keeps running.
-3. **Open stdout log** / **Open stderr log**: open a `--stdout` or `--stderr` file in its default application.
-4. **Stop**: terminate the whole job tree. The launcher returns 130 and writes a diagnostic to stderr.
+1. The same short name, the start time and the child's process id.
+2. **Show command**: a window with the whole command line, the working directory, the start time and the process id. The command is selected, so Ctrl+C copies it; Esc closes the window.
+3. **Copy command**: copy the whole command line to the clipboard.
+4. **Show output** / **Hide output**: a read-only window with the job's output, also toggled by double-clicking the icon. Closing that window only hides it; the job keeps running.
+5. **Open stdout log** / **Open stderr log**: open a `--stdout` or `--stderr` file in its default application.
+6. **Stop**: terminate the whole job tree. The launcher returns 130 and writes a diagnostic to stderr.
 
 When an explicit `--tray` job ends, the icon changes, a notification shows the exit code, and the icon stays for 5 seconds with the code in its menu and a **Dismiss** item that ends the wait at once. Only explicit `--tray` runs pay those seconds; the exit code is the child's, as without the option. Under `--tray=auto` the icon goes as soon as the job ends, with no notification, so a run from a terminal returns as fast as before and its exit code is in that terminal. A job stopped from the menu ends at once.
 

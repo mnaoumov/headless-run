@@ -75,6 +75,7 @@ internal static class TrayNative
     internal const uint WsTabStop = 0x00010000;
     internal const uint WsExClientEdge = 0x00000200;
     internal const int WaInactive = 0;
+    internal const nint VirtualKeyEscape = 0x1B;
     internal const nint VirtualKeyC = 0x43;
     internal const int VirtualKeyControl = 0x11;
     internal const nint IdcArrow = 32512;

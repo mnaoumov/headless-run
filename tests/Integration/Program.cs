@@ -32,9 +32,13 @@ internal static class Program
     private const int TrayCommandHideOutput = 2;
     private const int TrayCommandStop = 6;
     private const int TrayCommandDismiss = 7;
+    private const int TrayCommandShowCommand = 8;
+    private const int TrayCommandCopyCommand = 9;
+    private const string CommandWindowClass = "HeadlessRunCommand";
     private const int TrayLingerMilliseconds = 5000;
     private const int LingerToleranceMilliseconds = 500;
     private const int TrayTitleCharacters = 256;
+    private const uint WmClose = 0x0010;
     private const uint WmCommand = 0x0111;
     private const uint WmGetText = 0x000D;
     private const uint WmGetTextLength = 0x000E;
@@ -909,6 +913,68 @@ internal static class Program
                 Assert(process.WaitForExit(LauncherExitTimeoutMilliseconds), "launcher did not exit after Stop");
                 Assert(output.GetAwaiter().GetResult() == "chatty stdout\n", "teed stdout: " + output.Result);
                 Assert(error.GetAwaiter().GetResult().StartsWith("chatty stderr\n", StringComparison.Ordinal), "teed stderr: " + error.Result);
+            });
+            Test("--tray: the label names the program, and the command window shows the whole command", () =>
+            {
+                var marker = Path.Combine(root, "tray-command.pids");
+                var directory = Path.Combine(root, "tray command");
+                Directory.CreateDirectory(directory);
+                // Longer than the 127 characters a tooltip holds.
+                var tail = Quote(Self) + " child tree " + Quote(marker) + " tray " + Quote("a b") + " " + new string('x', 300) + " last&argument";
+                using var process = Start(launcher, "--tray --cwd " + Quote(directory) + " -- " + tail);
+                var output = process.StandardOutput.ReadToEndAsync();
+                var error = process.StandardError.ReadToEndAsync();
+                var tray = TrayWindow(process.Id);
+                var window = OwnedWindow(CommandWindowClass, process.Id);
+                Assert(!IsWindowVisible(window), "command window visible before Show command");
+                SendMessage(tray, WmCommand, TrayCommandShowCommand, 0);
+                Assert(IsWindowVisible(window), "command window hidden after Show command");
+                var text = ViewerText(window);
+                Assert(text.StartsWith(tail + "\r\n", StringComparison.Ordinal), "command text: " + text);
+                Assert(text.Contains("Working directory: " + directory + "\r\n") && text.Contains("\r\nStarted: ") && text.Contains("\r\nPID: "), "command facts: " + text);
+                SendMessage(window, WmClose, 0, 0);
+                Assert(!IsWindowVisible(window) && !process.HasExited, "closing the command window did more than hide it");
+                var caption = Title(OwnedWindow(ViewerWindowClass, process.Id));
+                Assert(caption.StartsWith(Path.GetFileName(Self) + " child tree ", StringComparison.Ordinal) && caption.Contains(" \"a b\" xxx"), "label: " + caption);
+                if (Environment.GetEnvironmentVariable("CI") is null)
+                {
+                    Console.WriteLine("NOTE Copy command replaces the clipboard; it is checked only with CI set");
+                }
+                else
+                {
+                    SendMessage(tray, WmCommand, TrayCommandCopyCommand, 0);
+                    var copied = Run("powershell.exe", "-NoProfile -Command Get-Clipboard -Raw").Output.TrimEnd();
+                    Assert(copied == tail, "copied command: " + copied);
+                }
+
+                SendMessage(tray, WmCommand, TrayCommandStop, 0);
+                Assert(process.WaitForExit(LauncherExitTimeoutMilliseconds), "launcher did not exit after Stop");
+                output.GetAwaiter().GetResult();
+                error.GetAwaiter().GetResult();
+            });
+            Test("--tray: the label drops an interpreter in front of its script", () =>
+            {
+                var script = Path.Combine(root, "tray label.cmd");
+                var marker = Path.Combine(root, "tray-label.txt");
+                File.WriteAllText(script, "@echo started> " + Quote(marker) + "\r\n@ping -n 60 127.0.0.1 > nul\r\n");
+                foreach (var (tail, label) in new[]
+                {
+                    (Quote(Path.Combine(Environment.SystemDirectory, "cmd.exe")) + " /d /c call " + Quote(script) + " --flag", "tray label.cmd --flag"),
+                    (Quote(script) + " --flag", "tray label.cmd --flag"),
+                    ("cmd /d /c ping -n 60 127.0.0.1", "cmd /d /c ping -n 60 127.0.0.1")
+                })
+                {
+                    using var process = Start(launcher, "--tray -- " + tail);
+                    var output = process.StandardOutput.ReadToEndAsync();
+                    var error = process.StandardError.ReadToEndAsync();
+                    var tray = TrayWindow(process.Id);
+                    var caption = Title(OwnedWindow(ViewerWindowClass, process.Id));
+                    Assert(caption == label + " - headless-run output", "label of " + tail + ": " + caption);
+                    SendMessage(tray, WmCommand, TrayCommandStop, 0);
+                    Assert(process.WaitForExit(LauncherExitTimeoutMilliseconds), "launcher did not exit after Stop");
+                    output.GetAwaiter().GetResult();
+                    error.GetAwaiter().GetResult();
+                }
             });
             Test("--tray: log files are tailed, and the finish keeps the exit code until Dismiss", () =>
             {

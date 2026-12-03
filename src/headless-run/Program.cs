@@ -221,7 +221,7 @@ internal static class Program
 
             outputTee?.Start();
             errorTee?.Start();
-            using var tray = capture is null ? null : Tray.Start(new TrayJob(options.Tail, DateTime.Now, process.ProcessId,
+            using var tray = capture is null ? null : Tray.Start(new TrayJob(options.Tail, options.Directory, DateTime.Now, process.ProcessId,
                 options.Output, sharedFile ? null : options.Error, capture, options.TrayMode == TrayMode.Auto,
                 message => Diagnose(diagnostics, capture, message)));
             List<nint> waits = [process.Process];
