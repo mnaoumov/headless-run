@@ -86,6 +86,35 @@ internal static class ConsoleOutput
         return console;
     }
 
+    // Sends the named streams to the console of the terminal, for Console.Out and Console.Error and for a child.
+    internal static bool AttachStreams(bool output, bool error)
+    {
+        if (!(output || error) || !Attach())
+        {
+            return false;
+        }
+
+        var console = Open(true);
+        if (console == 0)
+        {
+            return false;
+        }
+
+        if (output)
+        {
+            Native.SetStdHandle(Native.StandardOutputHandle, console);
+            Console.SetOut(new Writer(console));
+        }
+
+        if (error)
+        {
+            Native.SetStdHandle(Native.StandardErrorHandle, console);
+            Console.SetError(new Writer(console));
+        }
+
+        return true;
+    }
+
     // UTF-16, so the text does not depend on the console's code page.
     internal static bool Write(nint console, ReadOnlySpan<char> text)
     {

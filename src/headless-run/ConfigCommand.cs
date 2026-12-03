@@ -422,35 +422,7 @@ internal static class ConfigCommand
         var output = Native.GetStdHandle(Native.StandardOutputHandle);
         var error = Native.GetStdHandle(Native.StandardErrorHandle);
         redirected = output is not (0 or -1) && error is not (0 or -1);
-        if (redirected)
-        {
-            return false;
-        }
-
-        if (!ConsoleOutput.Attach())
-        {
-            return false;
-        }
-
-        var console = ConsoleOutput.Open(true);
-        if (console == 0)
-        {
-            return false;
-        }
-
-        if (output is 0 or -1)
-        {
-            Native.SetStdHandle(Native.StandardOutputHandle, console);
-            Console.SetOut(new ConsoleOutput.Writer(console));
-        }
-
-        if (error is 0 or -1)
-        {
-            Native.SetStdHandle(Native.StandardErrorHandle, console);
-            Console.SetError(new ConsoleOutput.Writer(console));
-        }
-
-        return true;
+        return ConsoleOutput.AttachStreams(output is 0 or -1, error is 0 or -1);
     }
 
     private static List<string> Tokenize(string arguments)

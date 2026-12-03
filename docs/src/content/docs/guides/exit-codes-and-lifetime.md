@@ -7,7 +7,7 @@ sidebar:
 
 1. Normal completion returns the direct child's full 32-bit exit code, including nonzero codes and Windows exception codes.
 2. `124` means the timeout expired; the job tree was terminated.
-3. `125` means invalid options or a launcher failure, such as a missing program, inaccessible file, invalid directory or failed Win32 call. A diagnostic goes to stderr or the configured error file. Without an inherited error handle or `--stderr`, a GUI-subsystem process has nowhere visible to display it.
+3. `125` means invalid options or a launcher failure, such as a missing program, inaccessible file, invalid directory or failed Win32 call. A diagnostic goes to stderr or the configured error file. Without an inherited error handle or `--stderr`, an error in the options, found before anything starts, goes to the console of the terminal that started the launcher, also through the shim that Scoop puts on `PATH`. Any later diagnostic is then shown nowhere, as the child's own output would be, so pass `--stderr FILE` to keep it.
 4. `130` means the job was stopped from the `--tray` menu; the job tree was terminated.
 5. `0` means successful detached startup, help or version output.
 

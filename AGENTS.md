@@ -50,7 +50,7 @@ The README pictures in `docs/images` come from `pwsh -NoProfile -File scripts/ca
 
 ## Console output
 
-`config` and `--echo` reach the calling terminal through `ConsoleOutput.cs`. A shim (Scoop's) is a windowless program with the launcher's own file name, so `Attach` skips such a parent, unless it is the launcher's own file, whose children have no console on purpose. Text goes through `WriteConsoleW`, never `Console.Out`'s code page. A console program as `config --edit`'s editor gets its own window, since no shell waits for a GUI program. The integration tests run the launcher from a hidden console and read its screen; the editor test shows a window, so it runs only with `CI` set.
+`config`, `--echo`, `--help`, `--version` and errors in the options reach the calling terminal through `ConsoleOutput.cs`; a diagnostic after the options are accepted never does. A shim (Scoop's) is a windowless program with the launcher's own file name, so `Attach` skips such a parent, unless it is the launcher's own file, whose children have no console on purpose. Text goes through `WriteConsoleW`, never `Console.Out`'s code page. A console program as `config --edit`'s editor gets its own window, since no shell waits for a GUI program. The integration tests run the launcher from a hidden console and read its screen; the editor test shows a window, so it runs only with `CI` set.
 
 ## Event log
 

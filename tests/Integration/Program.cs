@@ -674,6 +674,28 @@ internal static class Program
                 Assert(code == 0 && screen.StartsWith(ConsolePrompt + "\nheadless-run --echo: nothing was started.\n", StringComparison.Ordinal)
                     && screen.Contains("  1: [Привіт]\n"), "echo through a shim: " + code + " " + screen);
             });
+            Test("help, version and errors in the options write to the console of the shell; job diagnostics do not", () =>
+            {
+                foreach (var mode in new[] { "direct", "shim" })
+                {
+                    var (code, screen) = RunOnConsole(mode, "--version");
+                    Assert(code == 0 && screen == ConsolePrompt + "\nheadless-run 2.0.0\n", "version, " + mode + ": " + code + " " + screen);
+                    (code, screen) = RunOnConsole(mode, "--help");
+                    Assert(code == 0 && screen.StartsWith(ConsolePrompt + "\nheadless-run 2.0.0 - ", StringComparison.Ordinal)
+                        && screen.EndsWith("No shell expansion is performed.\n", StringComparison.Ordinal), "help, " + mode + ": " + code + " " + screen);
+                    (code, screen) = RunOnConsole(mode, "--bad-Привіт -- x");
+                    Assert(code == LaunchFailureExitCode && screen == ConsolePrompt + "\nheadless-run: Unknown option '--bad-Привіт'. Use --help.\n",
+                        "usage error, " + mode + ": " + code + " " + screen);
+                }
+
+                // Text that goes to a file and a job diagnostic leave the console untouched.
+                var file = Path.Combine(root, "console text.txt");
+                foreach (var arguments in new[] { "--stdout " + Quote(file) + " --version", "--stderr " + Quote(file) + " --bad -- x", "-- missing-headless-test.exe" })
+                {
+                    var (_, screen) = RunOnConsole("direct", arguments);
+                    Assert(screen == ConsolePrompt + "\n", "not for the console: " + arguments + ": " + screen);
+                }
+            });
             Test("config --edit gives a terminal editor a console window of its own", () =>
             {
                 if (Environment.GetEnvironmentVariable(ContinuousIntegrationVariable) is null)

@@ -25,8 +25,8 @@ All launcher options precede `--`. Values use Windows double-quote/backslash rul
 16. `--tray[=true|false|auto]`: a notification-area icon while the job runs, to view its output, open its logs or stop it. The default, `auto`, shows it for a run started on a desktop and not under Task Scheduler, a service or `--detach`. See [Tray icon](/headless-run/guides/tray-icon/).
 17. `--event-log`: write the run's outcome to the Windows Application event log. See [Event log](/headless-run/guides/event-log/).
 18. `--echo`: start nothing, and show what the launcher received and what it would start. See [Checking what a caller passes](#checking-what-a-caller-passes).
-19. `--help`: print usage and exit 0. Use `--stdout FILE` to view it when no output handle exists.
-20. `--version`: print the version and exit 0. Supports `--stdout FILE` too.
+19. `--help`: print usage and exit 0. The text goes to standard output, or to the console of the terminal that started the launcher, also through the shim that Scoop puts on `PATH`. Use `--stdout FILE` where there is neither.
+20. `--version`: print the version and exit 0. The text goes where that of `--help` does.
 
 ## One file per run
 

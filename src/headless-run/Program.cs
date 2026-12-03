@@ -25,10 +25,12 @@ internal static class Program
         Options options = new();
         int code;
         string? diagnostic = null;
+        var optionsAccepted = false;
         try
         {
             options.Parse(commandLine);
             OutputNames.Expand(options);
+            optionsAccepted = true;
             if (options.Help || options.Version)
             {
                 var text = options.Help ? Help : "headless-run 2.0.0\n";
@@ -46,6 +48,7 @@ internal static class Program
                 }
                 else
                 {
+                    ConsoleOutput.AttachStreams(Native.GetStdHandle(Native.StandardOutputHandle) is 0 or -1, false);
                     Console.Write(text);
                 }
 
@@ -72,6 +75,13 @@ internal static class Program
         }
         catch (Exception error)
         {
+            // An error in the options answers the command just typed. Once they are accepted, a diagnostic is the
+            // job's, and a terminal that did not ask for the job's output does not get it either.
+            if (!optionsAccepted && options.Error is null)
+            {
+                ConsoleOutput.AttachStreams(false, Native.GetStdHandle(Native.StandardErrorHandle) is 0 or -1);
+            }
+
             Report(options, error.Message);
             diagnostic = error.Message;
             code = LaunchFailure;
