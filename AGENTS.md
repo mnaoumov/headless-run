@@ -49,6 +49,7 @@ Run `dotnet publish src/headless-run -c Release -r win-x64 -p:PublishAot=true -o
 `config` and `--echo` reach the calling terminal through `ConsoleOutput.cs`. A shim (Scoop's) is a windowless program with the launcher's own file name, so `Attach` skips such a parent, unless it is the launcher's own file, whose children have no console on purpose. Text goes through `WriteConsoleW`, never `Console.Out`'s code page. A console program as `config --edit`'s editor gets its own window, since no shell waits for a GUI program. The integration tests run the launcher from a hidden console and read its screen; the editor test shows a window, so it runs only with `CI` set.
 
 ## Event log
+
 `--event-log` is in `JobEventLog.cs`: one Application-log event per run, written as `Main` returns, through P/Invoke `RegisterEventSourceW`/`ReportEventW` (no `System.Diagnostics.EventLog` package, so NativeAOT needs nothing extra). A code path that knows its outcome better than the exit code does (timeout, tray stop, detach, caller gone) calls `JobEventLog.Record`; otherwise the code decides. Under `--elevate` the copy writes the event and the caller sets `JobEventLog.Relayed`, so a relayed run is never logged twice. The source is never registered by the launcher, and a failed write is swallowed. The event ids are documented on the docs site's `event-log.md` page; keep them, the `Outcome` enum and the integration test constants in step.
 
 ## Documentation site
