@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## Unreleased
+
+### Fixed
+
+- `headless-run config`, run from a terminal through Scoop's shim, prints its output; before, it printed nothing. `--echo` through the shim prints to the terminal too, instead of opening its window.
+- `config` output in a terminal keeps non-ASCII text whatever the console's code page, and starts on a new line when the shell's prompt is already there.
+- `config --edit` opens a terminal editor, such as `vim.exe`, in a console window of its own, so it no longer competes with the shell for the keyboard.
+
 ## 2.0.0 - 2026-11-25
 
 ### Breaking changes

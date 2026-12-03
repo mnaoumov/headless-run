@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
+using System.Reflection.PortableExecutable;
 using System.Text.Json.Nodes;
 
 namespace HeadlessRun;
@@ -24,6 +24,9 @@ internal static class ConfigCommand
         Writes go to --global unless a scope is given. Exit: 0; 1 key not set;
         5 nothing to unset; 125 invalid usage or config.
         """ + "\n";
+
+    // Both output streams go somewhere other than the terminal, so a shell may be waiting for them.
+    private static bool redirected;
 
     private enum Action
     {
@@ -338,12 +341,15 @@ internal static class ConfigCommand
             ? comSpec
             : Path.Combine(Environment.SystemDirectory, "cmd.exe");
         // As git does, the editor value is a command, so "code --wait" works: cmd /s /c runs it as written.
+        // A shell does not wait for this program, so a terminal editor in its console would fight it for the keyboard:
+        // unless the output is redirected, such an editor gets a console window of its own, which ShellExecute opens.
+        var ownWindow = !redirected && IsConsoleProgram(editor);
         using var process = Process.Start(new ProcessStartInfo(shell)
         {
             Arguments = $"/d /s /c \"{editor} \"{Path.GetFullPath(path)}\"\"",
-            UseShellExecute = false,
-            // A terminal editor needs the console this command attached to; with none, no window flashes.
-            CreateNoWindow = !attached
+            UseShellExecute = ownWindow,
+            // A batch file such as code.cmd shares the attached console; with none, no window flashes.
+            CreateNoWindow = !ownWindow && !attached
         })!;
         process.WaitForExit();
         if (process.ExitCode != 0)
@@ -353,6 +359,32 @@ internal static class ConfigCommand
 
         ConfigFile.Read(path, true);
         return 0;
+    }
+
+    // The editor command's program is a console executable. A batch file is not looked into.
+    private static bool IsConsoleProgram(string editor)
+    {
+        var position = 0;
+        try
+        {
+            var name = Options.ReadToken(editor, ref position);
+            var path = new[] { "", ".com", ".exe", ".bat", ".cmd" }
+                .Where(extension => extension.Length != 0 || Path.HasExtension(name))
+                .Select(extension => File.Exists(name + extension) ? name + extension : Interpreter.FindOnPath(name + extension, new Dictionary<string, string>()))
+                .FirstOrDefault(found => found is not null);
+            if (path is null)
+            {
+                return false;
+            }
+
+            using var stream = File.OpenRead(path);
+            using PEReader reader = new(stream);
+            return reader.PEHeaders.PEHeader?.Subsystem == Subsystem.WindowsCui;
+        }
+        catch (Exception error) when (error is ArgumentException or IOException or UnauthorizedAccessException or BadImageFormatException)
+        {
+            return false;
+        }
     }
 
     private static JsonObject Section(JsonObject root, string name)
@@ -389,24 +421,19 @@ internal static class ConfigCommand
     {
         var output = Native.GetStdHandle(Native.StandardOutputHandle);
         var error = Native.GetStdHandle(Native.StandardErrorHandle);
-        if (output is not (0 or -1) && error is not (0 or -1))
+        redirected = output is not (0 or -1) && error is not (0 or -1);
+        if (redirected)
         {
             return false;
         }
 
-        if (!Native.AttachConsole(Native.AttachParentProcess))
+        if (!ConsoleOutput.Attach())
         {
             return false;
         }
 
-        Native.SecurityAttributes security = new()
-        {
-            Size = Marshal.SizeOf<Native.SecurityAttributes>(),
-            Inherit = 1
-        };
-        var console = Native.CreateFile("CONOUT$", Native.GenericRead | Native.GenericWrite, Native.FileShareRead | Native.FileShareWrite,
-            ref security, Native.OpenExisting, 0, 0);
-        if (console is 0 or -1)
+        var console = ConsoleOutput.Open(true);
+        if (console == 0)
         {
             return false;
         }
@@ -414,11 +441,13 @@ internal static class ConfigCommand
         if (output is 0 or -1)
         {
             Native.SetStdHandle(Native.StandardOutputHandle, console);
+            Console.SetOut(new ConsoleOutput.Writer(console));
         }
 
         if (error is 0 or -1)
         {
             Native.SetStdHandle(Native.StandardErrorHandle, console);
+            Console.SetError(new ConsoleOutput.Writer(console));
         }
 
         return true;

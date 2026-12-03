@@ -146,7 +146,7 @@ internal static class Echo
             return;
         }
 
-        if (Native.AttachConsole(Native.AttachParentProcess) && WriteToConsole(text))
+        if (ConsoleOutput.Attach() && WriteToConsole(text))
         {
             return;
         }
@@ -170,7 +170,7 @@ internal static class Echo
         var type = GetFileType(handle);
         if (type == FileTypeChar && GetConsoleMode(handle, out _))
         {
-            return WriteConsole(handle, text, (uint) text.Length, out _, 0);
+            return ConsoleOutput.Write(handle, text);
         }
 
         if (type is not (FileTypeDisk or FileTypePipe))
@@ -184,21 +184,15 @@ internal static class Echo
 
     private static bool WriteToConsole(string text)
     {
-        Native.SecurityAttributes security = new()
-        {
-            Size = Marshal.SizeOf<Native.SecurityAttributes>()
-        };
-        var console = Native.CreateFile("CONOUT$", Native.GenericRead | Native.GenericWrite, Native.FileShareRead | Native.FileShareWrite,
-            ref security, Native.OpenExisting, 0, 0);
-        if (console is 0 or -1)
+        var console = ConsoleOutput.Open(false);
+        if (console == 0)
         {
             return false;
         }
 
         try
         {
-            // The prompt the shell printed while this GUI program started is already on the line.
-            return WriteTo(console, "\n" + text);
+            return ConsoleOutput.Write(console, text);
         }
         finally
         {
@@ -211,7 +205,4 @@ internal static class Echo
     [DllImport(Kernel32Library, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetConsoleMode(nint console, out uint mode);
-    [DllImport(Kernel32Library, EntryPoint = "WriteConsoleW", CharSet = CharSet.Unicode, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool WriteConsole(nint console, string text, uint length, out uint written, nint reserved);
 }

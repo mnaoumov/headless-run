@@ -60,6 +60,20 @@ internal static class Program
     private const int EchoLineControl = 102;
     private const int EchoArgumentsControl = 103;
     private const uint WmSetText = 0x000C;
+    // A console of this many columns and rows holds a test's whole output without wrapping or scrolling.
+    private const int ConsoleColumns = 400;
+    private const int ConsoleRows = 100;
+    private const int ConsoleRowShift = 16;
+    private const uint UnitedStatesCodePage = 437;
+    private const uint GenericReadWrite = 0xC0000000;
+    private const uint FileShareReadWrite = 3;
+    private const uint OpenExisting = 3;
+    private const int StandardInput = -10;
+    private const int StandardOutput = -11;
+    private const int StandardError = -12;
+    private const string ConsolePrompt = "prompt>";
+    // Set by GitHub Actions: an interactive run does not flash the window this gates.
+    private const string ContinuousIntegrationVariable = "CI";
     // The --echo window closes on IDCANCEL, as on Esc or its Close button.
     private const nint DialogCancel = 2;
     [DllImport("user32.dll", EntryPoint = "FindWindowExW", CharSet = CharSet.Unicode)]
@@ -79,6 +93,26 @@ internal static class Program
     private static extern nint GetDlgItem(nint dialog, int id);
     [DllImport("kernel32.dll")]
     private static extern nint GetConsoleWindow();
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FreeConsole();
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetStdHandle(int kind, nint handle);
+    [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern nint CreateFile(string path, uint access, uint share, nint security, uint disposition, uint flags, nint template);
+    [DllImport("kernel32.dll", EntryPoint = "WriteConsoleW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool WriteConsole(nint console, string text, uint length, out uint written, nint reserved);
+    [DllImport("kernel32.dll", EntryPoint = "ReadConsoleOutputCharacterW", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ReadConsoleOutputCharacter(nint console, [Out] char[] text, uint length, uint origin, out uint read);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetConsoleScreenBufferSize(nint console, uint size);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetConsoleOutputCP(uint codePage);
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool QueryInformationJobObject(nint job, int kind, out BasicLimits limits, uint size, nint returnedSize);
@@ -303,7 +337,7 @@ internal static class Program
                 using var state = JsonDocument.Parse(File.ReadAllText(result));
                 Assert(state.RootElement.GetProperty("cwd").GetString() == directory, "cwd");
                 Assert(state.RootElement.GetProperty("env").GetString() == "héllo=世界", "environment override");
-                Assert(state.RootElement.GetProperty("priority").GetString() == "BelowNormal", "priority");
+                Assert(state.RootElement.GetProperty("priority").GetString() == (ImposedPriority() ?? "BelowNormal"), "priority");
                 Assert(state.RootElement.GetProperty("console").GetInt64() == 0, "console window created");
                 Assert(Environment.GetEnvironmentVariable("HEADLESS_TEST") is null, "parent environment changed");
             });
@@ -619,6 +653,41 @@ internal static class Program
                 // config is a subcommand only as the first argument.
                 var program = Run(launcher, "-- config --list");
                 Assert(program.Code == LaunchFailureExitCode && !program.Output.Contains("engine."), "config after --: " + program.Output);
+            });
+            Test("config and echo write to the console of the shell, also through a same-named shim", () =>
+            {
+                var file = Path.Combine(root, "console.json");
+                Assert(Run(launcher, "config --file " + Quote(file) + " engine.probe.path Привіт-ж.exe").Code == 0, "console config set");
+                var get = "config --file " + Quote(file) + " engine.probe.path";
+                var expected = ConsolePrompt + "\nПривіт-ж.exe\n";
+                var (code, screen) = RunOnConsole("direct", get);
+                Assert(code == 0 && screen == expected, "direct: " + code + " " + screen);
+                (code, screen) = RunOnConsole("shim", get);
+                Assert(code == 0 && screen == expected, "through a shim: " + code + " " + screen);
+                (code, screen) = RunOnConsole("shim", "config engine.absent.path");
+                Assert(code == ConfigKeyNotFound && screen == ConsolePrompt + "\n", "exit code through a shim: " + code + " " + screen);
+                (code, screen) = RunOnConsole("shim", "--echo -- tool.exe Привіт");
+                Assert(code == 0 && screen.StartsWith(ConsolePrompt + "\nheadless-run --echo: nothing was started.\n", StringComparison.Ordinal)
+                    && screen.Contains("  1: [Привіт]\n"), "echo through a shim: " + code + " " + screen);
+            });
+            Test("config --edit gives a terminal editor a console window of its own", () =>
+            {
+                if (Environment.GetEnvironmentVariable(ContinuousIntegrationVariable) is null)
+                {
+                    Console.WriteLine("  skipped: shows a window; set " + ContinuousIntegrationVariable + "=true to run it");
+                    return;
+                }
+
+                var file = Path.Combine(root, "terminal editor.json");
+                var marker = Path.Combine(root, "terminal editor.txt");
+                Dictionary<string, string> environment = new()
+                {
+                    ["HEADLESS_RUN_EDITOR"] = Quote(Self) + " child edit-console " + Quote(marker)
+                };
+                var (code, screen) = RunOnConsole("shim", "config --file " + Quote(file) + " --edit", environment);
+                Assert(code == 0 && screen.Replace(ConsolePrompt, "").Trim().Length == 0, "terminal edit: " + code + " " + screen);
+                Assert(File.ReadAllText(marker) == "absent", "the editor saw the shell's console: " + File.ReadAllText(marker));
+                Assert(File.ReadAllText(file).Contains("edited.exe"), "terminal editor did not run");
             });
             Test("launch and usage failures produce diagnostics", () =>
             {
@@ -1095,12 +1164,103 @@ internal static class Program
             case "edit":
                 File.WriteAllText(args[^1], "{\"engine\": {\"edited\": {\"path\": \"edited.exe\"}}}");
                 return 0;
+            case "edit-console":
+                File.WriteAllText(args[1], ReadScreen().Contains(ConsolePrompt) ? "present" : "absent");
+                File.WriteAllText(args[^1], "{\"engine\": {\"edited\": {\"path\": \"edited.exe\"}}}");
+                return 0;
+            case "console-host":
+                return ConsoleHost(args[1], args[2], RawAfter(args[2]));
+            case "console-shim":
+                // A package manager's shim: a windowless program of the launcher's own name that starts it and waits.
+                FreeConsole();
+                return StartBare(args[1], RawAfter(args[1]));
             case "edit-broken":
                 File.WriteAllText(args[^1], "{\n  \"engine\": {\n    \"edited\": \n  }\n}");
                 return 0;
             default:
                 throw new ArgumentException("Unknown helper command");
         }
+    }
+
+    // Runs the launcher as a shell would: from a process with a console, with no redirected handles, then reads the
+    // screen. "shim" puts a copy of this harness with the launcher's own file name between the two.
+    private static (int Code, string Screen) RunOnConsole(string mode, string arguments, IReadOnlyDictionary<string, string>? environment = null)
+    {
+        var shim = Path.Combine(root, "shim");
+        if (!Directory.Exists(shim))
+        {
+            Directory.CreateDirectory(shim);
+            foreach (var file in Directory.GetFiles(AppContext.BaseDirectory, "Integration.*"))
+            {
+                File.Copy(file, Path.Combine(shim, Path.GetFileName(file)));
+            }
+
+            File.Copy(Self, Path.Combine(shim, Path.GetFileName(launcher)));
+        }
+
+        var result = Path.Combine(root, "screen.txt");
+        File.Delete(result);
+        var command = mode == "shim"
+            ? Quote(Path.Combine(shim, Path.GetFileName(launcher))) + " child console-shim " + Quote(launcher)
+            : Quote(launcher);
+        var run = Run(Self, "child console-host " + Quote(result) + " " + command + " " + arguments, environment: environment);
+        Assert(File.Exists(result), "console host: " + run.Error);
+        return (run.Code, File.ReadAllText(result));
+    }
+
+    private static int ConsoleHost(string result, string program, string arguments)
+    {
+        // A code page without Cyrillic, so text encoded to it would be lost.
+        SetConsoleOutputCP(UnitedStatesCodePage);
+        var console = OpenConsole();
+        SetConsoleScreenBufferSize(console, ConsoleColumns | (ConsoleRows << ConsoleRowShift));
+        WriteConsole(console, ConsolePrompt, (uint) ConsolePrompt.Length, out _, 0);
+        var code = StartBare(program, arguments);
+        File.WriteAllText(result, ReadScreen());
+        return code;
+    }
+
+    private static int StartBare(string program, string arguments)
+    {
+        foreach (var kind in new[] { StandardInput, StandardOutput, StandardError })
+        {
+            SetStdHandle(kind, 0);
+        }
+
+        using var process = Process.Start(new ProcessStartInfo(program)
+        {
+            Arguments = arguments,
+            UseShellExecute = false
+        })!;
+        process.WaitForExit();
+        return process.ExitCode;
+    }
+
+    private static nint OpenConsole()
+    {
+        return CreateFile("CONOUT$", GenericReadWrite, FileShareReadWrite, 0, OpenExisting, 0, 0);
+    }
+
+    private static string ReadScreen()
+    {
+        var console = OpenConsole();
+        List<string> rows = [];
+        for (var row = 0; row < ConsoleRows; row++)
+        {
+            var text = new char[ConsoleColumns];
+            ReadConsoleOutputCharacter(console, text, ConsoleColumns, (uint) row << ConsoleRowShift, out var read);
+            rows.Add(new string(text, 0, (int) read).TrimEnd());
+        }
+
+        return string.Join("\n", rows).TrimEnd() + "\n";
+    }
+
+    // This process's raw command line after the argument, unquoted or quoted.
+    private static string RawAfter(string argument)
+    {
+        var raw = Environment.CommandLine;
+        var end = raw.IndexOf(argument, StringComparison.Ordinal) + argument.Length;
+        return end < raw.Length && raw[end] == '"' ? raw[(end + 1)..] : raw[end..];
     }
 
     private static string? ImposedPriority()

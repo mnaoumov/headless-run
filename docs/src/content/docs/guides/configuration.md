@@ -57,7 +57,7 @@ headless-run config [--global | --system | --file FILE] <action>
 ```
 
 1. `--list` (`-l`) `[--show-origin]`: every entry, one line per value, as `key=value`. With no scope, every layer in order, the built-in ones first, so the last line for a key is the value that applies. `--show-origin` prefixes each with `builtin` or `file:<path>` and a tab.
-2. `--edit` (`-e`): create the file when missing, with its `$schema` line and an empty engine list, open it in an editor and wait, then validate it, naming the line of any JSON error. The editor is the first of `HEADLESS_RUN_EDITOR`, `VISUAL` and `EDITOR` that is set, run as a command through `cmd.exe` so that `code --wait` works, and otherwise `notepad.exe`. These variables only choose the editor.
+2. `--edit` (`-e`): create the file when missing, with its `$schema` line and an empty engine list, open it in an editor and wait, then validate it, naming the line of any JSON error. The editor is the first of `HEADLESS_RUN_EDITOR`, `VISUAL` and `EDITOR` that is set, run as a command through `cmd.exe` so that `code --wait` works, and otherwise `notepad.exe`. These variables only choose the editor. A terminal editor, meaning a console `.exe` such as `vim.exe`, opens in a console window of its own, because the shell keeps reading the keyboard of its own window. A batch file such as `code.cmd` shares the shell's console, so name a terminal editor by its `.exe`, and do not redirect or pipe the command's output with one.
 3. `<key>`: print a value, one line per array item. With no scope, the value that applies. Exit 1 when the key is not set.
 4. `<key> <value>`: set a value. `engine.<name>.extensions` takes a comma-separated list, such as `.py,.pyw`; `path` and `arguments` take one value, and `--add <key> <value>` appends another.
 5. `--unset <key>`: remove a key, or a whole engine with `engine.<name>`. Exit 5 when there was nothing to remove.
@@ -72,4 +72,4 @@ headless-run config --list --show-origin
 headless-run config --unset engine.python
 ```
 
-The launcher is a Windows-subsystem program, so a terminal does not wait for it. When its output is not redirected, `config` writes to the console of the terminal that started it, but `cmd.exe` can show its prompt first and does not see the exit code. Pipe the output, such as `headless-run config --list | more`, or in PowerShell `headless-run config --list | Out-Host`, to have the shell wait and receive the exit code.
+The launcher is a Windows-subsystem program, so a terminal does not wait for it. When its output is not redirected, `config` writes to the console of the terminal that started it, also through the shim that Scoop puts on `PATH`. The shell can show its prompt first, so the output starts on a new line below it, and the shell does not see the exit code. Pipe the output, such as `headless-run config --list | more`, or in PowerShell `headless-run config --list | Out-Host`, to have the shell wait and receive the exit code.
