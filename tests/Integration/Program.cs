@@ -137,6 +137,8 @@ internal static class Program
     private static string launcher = "";
     private static string root = "";
     private static int passed;
+    private static bool failed;
+    private static readonly List<(int Id, DateTime StartTime)> startedProcesses = [];
 
     private static int Main(string[] args)
     {
@@ -163,6 +165,31 @@ internal static class Program
         Directory.CreateDirectory(root);
         try
         {
+            Test("harness: an empty or false CI counts as not set", () =>
+            {
+                foreach (var value in new[] { null, "", "false", "False" })
+                {
+                    Assert(!IsOn(value), "on: " + value);
+                }
+
+                foreach (var value in new[] { "true", "1" })
+                {
+                    Assert(IsOn(value), "off: " + value);
+                }
+            });
+            Test("harness: a failed test stops the job it started", () =>
+            {
+                var marker = Path.Combine(root, "failed-test.pids");
+                using var process = Start(launcher, "-- " + Quote(Self) + " child tree " + Quote(marker) + " tray");
+                WaitFor(() => File.Exists(marker) && ReadMarker(marker).Contains(','), "tree not ready");
+                var pids = ReadMarker(marker).Split(',').Select(int.Parse).ToArray();
+                StopStartedProcesses();
+                Assert(process.WaitForExit(LauncherExitTimeoutMilliseconds), "the launcher survived");
+                foreach (var pid in pids)
+                {
+                    WaitFor(() => !Alive(pid), "surviving descendant " + pid);
+                }
+            });
             Test("Windows GUI subsystem", () =>
             {
                 using var stream = File.OpenRead(launcher);
@@ -698,7 +725,7 @@ internal static class Program
             });
             Test("config --edit gives a terminal editor a console window of its own", () =>
             {
-                if (Environment.GetEnvironmentVariable(ContinuousIntegrationVariable) is null)
+                if (!IsOn(Environment.GetEnvironmentVariable(ContinuousIntegrationVariable)))
                 {
                     Console.WriteLine("  skipped: shows a window; set " + ContinuousIntegrationVariable + "=true to run it");
                     return;
@@ -958,15 +985,16 @@ internal static class Program
                 Assert(!IsWindowVisible(window) && !process.HasExited, "closing the command window did more than hide it");
                 var caption = Title(OwnedWindow(ViewerWindowClass, process.Id));
                 Assert(caption.StartsWith(Path.GetFileName(Self) + " child tree ", StringComparison.Ordinal) && caption.Contains(" \"a b\" xxx"), "label: " + caption);
-                if (Environment.GetEnvironmentVariable("CI") is null)
+                if (!IsOn(Environment.GetEnvironmentVariable(ContinuousIntegrationVariable)))
                 {
                     Console.WriteLine("NOTE Copy command replaces the clipboard; it is checked only with CI set");
                 }
                 else
                 {
                     SendMessage(tray, WmCommand, TrayCommandCopyCommand, 0);
-                    var copied = Run("powershell.exe", "-NoProfile -Command Get-Clipboard -Raw").Output.TrimEnd();
-                    Assert(copied == tail, "copied command: " + copied);
+                    var read = Run("powershell.exe", "-NoProfile -Command Get-Clipboard -Raw");
+                    var copied = read.Output.TrimEnd();
+                    Assert(copied == tail, "copied command: " + copied + "\nGet-Clipboard exit code " + read.Code + ", standard error: " + read.Error);
                 }
 
                 SendMessage(tray, WmCommand, TrayCommandStop, 0);
@@ -1153,6 +1181,7 @@ internal static class Program
         }
         catch (Exception error)
         {
+            failed = true;
             Console.Error.WriteLine(error);
             return 1;
         }
@@ -1165,8 +1194,44 @@ internal static class Program
                 throw new InvalidOperationException("Refusing to delete an unexpected test directory.");
             }
 
-            Directory.Delete(root, true);
+            DeleteRoot();
         }
+    }
+
+    // A process that was just stopped can hold the folder for a moment. A folder that stays locked fails a passing run,
+    // but must not hide the failure of a failed one.
+    private static void DeleteRoot()
+    {
+        var clock = Stopwatch.StartNew();
+        while (true)
+        {
+            try
+            {
+                Directory.Delete(root, true);
+                return;
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+            {
+                if (clock.ElapsedMilliseconds > ConditionTimeoutMilliseconds)
+                {
+                    if (!failed)
+                    {
+                        throw;
+                    }
+
+                    Console.Error.WriteLine("NOTE could not delete " + root + ": " + error.Message);
+                    return;
+                }
+            }
+
+            Thread.Sleep(ConditionPollMilliseconds);
+        }
+    }
+
+    // An empty variable counts as not set: in PowerShell 7.6, $env:CI = '' sets CI to an empty value.
+    private static bool IsOn(string? value)
+    {
+        return !string.IsNullOrEmpty(value) && !value.Equals("false", StringComparison.OrdinalIgnoreCase);
     }
 
     // One JSON line per call, appended to received.jsonl beside the copy: the arguments received and the GREETING variable.
@@ -1572,6 +1637,7 @@ internal static class Program
         }
 
         var process = Process.Start(start)!;
+        startedProcesses.Add((process.Id, process.StartTime));
         if (input is not null)
         {
             process.StandardInput.Write(input);
@@ -1647,8 +1713,40 @@ internal static class Program
     }
     private static void Test(string name, Action action)
     {
-        action();
+        startedProcesses.Clear();
+        try
+        {
+            action();
+        }
+        catch
+        {
+            StopStartedProcesses();
+            throw;
+        }
+
         passed++;
         Console.WriteLine("PASS " + name);
+    }
+
+    // Ends what the current test started and left running. The test has disposed its Process objects by then, so each
+    // process is found by its id, and by its start time, since an id can be reused.
+    private static void StopStartedProcesses()
+    {
+        foreach (var (id, startTime) in startedProcesses)
+        {
+            try
+            {
+                using var process = Process.GetProcessById(id);
+                if (process.StartTime == startTime)
+                {
+                    process.Kill(true);
+                    process.WaitForExit(LauncherExitTimeoutMilliseconds);
+                }
+            }
+            catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception or AggregateException)
+            {
+                // The process exited before it could be stopped.
+            }
+        }
     }
 }
