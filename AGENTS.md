@@ -44,6 +44,10 @@ Run `dotnet publish src/headless-run -c Release -r win-x64 -p:PublishAot=true -o
 
 `--echo` with no console to write to shows `EchoDialog.cs`: a plain Win32 window (class `HeadlessRunEcho`, caption `headless-run --echo`) through `TrayNative.cs`, with the report, an editable copy of the received launcher line, and that line's arguments, split again by `Echo.Split` on every `EN_CHANGE`. The integration test finds it by class and caption and drives it by control id (report 101, line 102, arguments 103) and `IDCANCEL`; keep those ids and the test constants in step.
 
+## Screenshots
+
+The README pictures in `docs/images` come from `pwsh -NoProfile -File scripts/capture-screenshots.ps1 -Launcher <headless-run.exe>`, which drives the real tray and `--echo` windows by the class names and ids in `Tray.cs` and pictures only those windows. Retake them when those windows or the menu change. Run it on an idle desktop: the windows show for a few seconds. `docs/images` is outside `docs/src` and `docs/public`, so the site does not carry it.
+
 ## Console output
 
 `config` and `--echo` reach the calling terminal through `ConsoleOutput.cs`. A shim (Scoop's) is a windowless program with the launcher's own file name, so `Attach` skips such a parent, unless it is the launcher's own file, whose children have no console on purpose. Text goes through `WriteConsoleW`, never `Console.Out`'s code page. A console program as `config --edit`'s editor gets its own window, since no shell waits for a GUI program. The integration tests run the launcher from a hidden console and read its screen; the editor test shows a window, so it runs only with `CI` set.

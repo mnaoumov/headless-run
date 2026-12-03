@@ -6,6 +6,22 @@ Run a Windows console program without a console window, keep its exact command l
 
 The launcher is a Windows-subsystem executable. It starts console programs with `CREATE_NO_WINDOW`, using documented Win32 APIs, contains the child's process tree in a kill-on-close job, and returns the child's exit code. It requires Windows 10 / Windows Server 2016 or later. Release executables are native, self-contained, and need no .NET runtime installed.
 
+<!-- markdownlint-disable MD033 -->
+
+<a href="https://github.com/mnaoumov/headless-run/blob/HEAD/docs/images/output-window.png"><img src="docs/images/output-window.png" alt="A job runs with no console window, and its output is one click away" width="600"></a>
+
+<details>
+<summary>More screenshots</summary>
+
+<div>
+<a href="https://github.com/mnaoumov/headless-run/blob/HEAD/docs/images/tray-menu.png"><img src="docs/images/tray-menu.png" alt="The tray icon's menu shows the output and stops the job" width="303"></a>
+<a href="https://github.com/mnaoumov/headless-run/blob/HEAD/docs/images/echo-window.png"><img src="docs/images/echo-window.png" alt="--echo shows the arguments exactly as the launcher receives them" width="600"></a>
+</div>
+
+</details>
+
+<!-- markdownlint-enable MD033 -->
+
 ## Documentation
 
 The full documentation is at [mnaoumov.dev/headless-run](https://mnaoumov.dev/headless-run/): [calling it from each shell](https://mnaoumov.dev/headless-run/guides/calling-from-a-shell/), a [quoting playground](https://mnaoumov.dev/headless-run/guides/quoting-playground/), [programs and scripts](https://mnaoumov.dev/headless-run/guides/programs-and-scripts/), [configuration](https://mnaoumov.dev/headless-run/guides/configuration/), [options](https://mnaoumov.dev/headless-run/guides/options/), [exit codes](https://mnaoumov.dev/headless-run/guides/exit-codes-and-lifetime/), [elevation](https://mnaoumov.dev/headless-run/guides/elevation/), the [tray icon](https://mnaoumov.dev/headless-run/guides/tray-icon/), the [event log](https://mnaoumov.dev/headless-run/guides/event-log/) and [building and testing](https://mnaoumov.dev/headless-run/guides/building-and-testing/).
