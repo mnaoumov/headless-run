@@ -117,7 +117,7 @@ internal static class Elevation
                 }));
             }
 
-            using var tray = capture is null ? null : Tray.Start(new TrayJob(options.Tail, DateTime.Now, null, options.Output,
+            using var tray = capture is null ? null : Tray.Start(new TrayJob(options.Tail, options.Directory, DateTime.Now, null, options.Output,
                 sharedFile ? null : options.Error, capture, options.TrayMode == TrayMode.Auto, message =>
                 {
                     Program.Report(options, message);

@@ -4,6 +4,14 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### New
+
+- The tray menu has **Show command**, a window with the whole command line, working directory, start time and process id, and **Copy command**, which copies the command line.
+
+### Changed
+
+- The tray tooltip, menu and notification name the job by its file name and arguments, such as `sync.ts --all`, without the folder or the interpreter in front of a script, so several icons can be told apart. A name that is too long ends in an ellipsis.
+
 ### Fixed
 
 - `headless-run config`, run from a terminal through Scoop's shim, prints its output; before, it printed nothing. `--echo` through the shim prints to the terminal too, instead of opening its window.

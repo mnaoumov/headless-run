@@ -14,7 +14,7 @@ The launcher is a Windows-subsystem executable. It starts console programs with 
 <summary>More screenshots</summary>
 
 <div>
-<a href="https://github.com/mnaoumov/headless-run/blob/HEAD/docs/images/tray-menu.png"><img src="docs/images/tray-menu.png" alt="The tray icon's menu shows the output and stops the job" width="303"></a>
+<a href="https://github.com/mnaoumov/headless-run/blob/HEAD/docs/images/tray-menu.png"><img src="docs/images/tray-menu.png" alt="The tray icon's menu shows the command and the output, and stops the job" width="298"></a>
 <a href="https://github.com/mnaoumov/headless-run/blob/HEAD/docs/images/echo-window.png"><img src="docs/images/echo-window.png" alt="--echo shows the arguments exactly as the launcher receives them" width="600"></a>
 </div>
 
