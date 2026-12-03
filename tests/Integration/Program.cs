@@ -679,9 +679,9 @@ internal static class Program
                 foreach (var mode in new[] { "direct", "shim" })
                 {
                     var (code, screen) = RunOnConsole(mode, "--version");
-                    Assert(code == 0 && screen == ConsolePrompt + "\nheadless-run 2.0.0\n", "version, " + mode + ": " + code + " " + screen);
+                    Assert(code == 0 && screen == ConsolePrompt + "\nheadless-run 2.1.0\n", "version, " + mode + ": " + code + " " + screen);
                     (code, screen) = RunOnConsole(mode, "--help");
-                    Assert(code == 0 && screen.StartsWith(ConsolePrompt + "\nheadless-run 2.0.0 - ", StringComparison.Ordinal)
+                    Assert(code == 0 && screen.StartsWith(ConsolePrompt + "\nheadless-run 2.1.0 - ", StringComparison.Ordinal)
                         && screen.EndsWith("No shell expansion is performed.\n", StringComparison.Ordinal), "help, " + mode + ": " + code + " " + screen);
                     (code, screen) = RunOnConsole(mode, "--bad-Привіт -- x");
                     Assert(code == LaunchFailureExitCode && screen == ConsolePrompt + "\nheadless-run: Unknown option '--bad-Привіт'. Use --help.\n",
@@ -712,7 +712,7 @@ internal static class Program
                 };
                 var (code, screen) = RunOnConsole("shim", "config --file " + Quote(file) + " --edit", environment);
                 Assert(code == 0 && screen.Replace(ConsolePrompt, "").Trim().Length == 0, "terminal edit: " + code + " " + screen);
-                Assert(File.ReadAllText(marker) == "absent", "the editor saw the shell's console: " + File.ReadAllText(marker));
+                Assert(ReadMarker(marker) == "absent", "the editor saw the shell's console: " + ReadMarker(marker));
                 Assert(File.ReadAllText(file).Contains("edited.exe"), "terminal editor did not run");
             });
             Test("launch and usage failures produce diagnostics", () =>
@@ -731,7 +731,7 @@ internal static class Program
             Test("help and version", () =>
             {
                 Assert(Run(launcher, "--help").Output.Contains("Usage:"), "help");
-                Assert(Run(launcher, "--version   ").Output == "headless-run 2.0.0\n", "version");
+                Assert(Run(launcher, "--version   ").Output == "headless-run 2.1.0\n", "version");
             });
             Test("echo shows the arguments and the child command line, and starts nothing", () =>
             {
@@ -801,7 +801,7 @@ internal static class Program
                 var run = Run(launcher, "--stdout " + Quote(marker + ".out") + " --stderr " + Quote(marker + ".err") + " --detach -- " + Quote(Self) + " child later " + Quote(marker));
                 Assert(run.Code == 0, run.Error);
                 WaitFor(() => File.Exists(marker), "detached child did not finish");
-                Assert(File.ReadAllText(marker) == "done", "detached child killed");
+                Assert(ReadMarker(marker) == "done", "detached child killed");
             });
             Test("--elevate relays stdin, stdout, stderr and the exit code", () =>
             {
@@ -897,8 +897,8 @@ internal static class Program
                 using var process = Start(launcher, "--tray -- " + Quote(Self) + " child tree " + Quote(marker) + " tray");
                 var output = process.StandardOutput.ReadToEndAsync();
                 var error = process.StandardError.ReadToEndAsync();
-                WaitFor(() => File.Exists(marker) && File.ReadAllText(marker).Contains(','), "tree not ready");
-                var pids = File.ReadAllText(marker).Split(',').Select(int.Parse).ToArray();
+                WaitFor(() => File.Exists(marker) && ReadMarker(marker).Contains(','), "tree not ready");
+                var pids = ReadMarker(marker).Split(',').Select(int.Parse).ToArray();
                 var tray = TrayWindow(process.Id);
                 Assert(Title(tray) == "headless-run: running", "tray state: " + Title(tray));
                 SendMessage(tray, WmCommand, TrayCommandStop, 0);
@@ -1029,8 +1029,8 @@ internal static class Program
                 using var process = Start(launcher, "--elevate --tray -- " + Quote(Self) + " child tree " + Quote(marker) + " tray", relay: true);
                 var output = process.StandardOutput.ReadToEndAsync();
                 var error = process.StandardError.ReadToEndAsync();
-                WaitFor(() => File.Exists(marker) && File.ReadAllText(marker).Contains(','), "tree not ready");
-                var pids = File.ReadAllText(marker).Split(',').Select(int.Parse).ToArray();
+                WaitFor(() => File.Exists(marker) && ReadMarker(marker).Contains(','), "tree not ready");
+                var pids = ReadMarker(marker).Split(',').Select(int.Parse).ToArray();
                 var copies = LauncherProcesses().Where(id => id != process.Id).ToArray();
                 Assert(copies.Length == 1, "expected one relaying launcher copy, found " + copies.Length);
                 var tray = TrayWindow(process.Id);
@@ -1125,7 +1125,7 @@ internal static class Program
                 using var process = Start(launcher, "-- " + Quote(Self) + " child tree " + Quote(treeMarker) + " tray", environment: noScheduler);
                 var output = process.StandardOutput.ReadToEndAsync();
                 var error = process.StandardError.ReadToEndAsync();
-                WaitFor(() => File.Exists(treeMarker) && File.ReadAllText(treeMarker).Contains(','), "tree not ready");
+                WaitFor(() => File.Exists(treeMarker) && ReadMarker(treeMarker).Contains(','), "tree not ready");
                 var tray = TrayWindow(process.Id);
                 SendMessage(tray, WmCommand, TrayCommandStop, 0);
                 Assert(process.WaitForExit(LauncherExitTimeoutMilliseconds), "launcher did not exit after Stop");
@@ -1378,6 +1378,14 @@ internal static class Program
         File.Move(path + ".pending", path);
     }
 
+    // The rename that publishes a marker holds the file with delete access for a moment after the new name appears, which File.ReadAllText refuses to share.
+    private static string ReadMarker(string path)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
     private static void TreeTest(string mode, bool relay = false)
     {
         var marker = Path.Combine(root, mode + (relay ? "-relay" : "") + ".pids");
@@ -1385,8 +1393,8 @@ internal static class Program
         int[] pids = [];
         try
         {
-            WaitFor(() => File.Exists(marker) && File.ReadAllText(marker).Contains(','), "tree not ready");
-            pids = File.ReadAllText(marker).Split(',').Select(int.Parse).ToArray();
+            WaitFor(() => File.Exists(marker) && ReadMarker(marker).Contains(','), "tree not ready");
+            pids = ReadMarker(marker).Split(',').Select(int.Parse).ToArray();
             if (relay)
             {
                 // The relaying copy is a second launcher process, and it is part of the tree that must end.
