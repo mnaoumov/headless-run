@@ -25,11 +25,6 @@ internal static unsafe class TrayAuto
     private const uint ServiceManagerConnect = 0x0001;
     private const uint ServiceQueryStatus = 0x0004;
     private const int StatusProcessInformation = 0;
-    private const uint SnapshotProcesses = 0x00000002;
-    private const uint ProcessQueryLimitedInformation = 0x1000;
-    private const int ExecutableNameCharacters = 260;
-    // A parent chain longer than this is a loop of reused pids, not a real ancestry.
-    private const int MaximumAncestors = 64;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct ServiceStatusProcess
@@ -43,21 +38,6 @@ internal static unsafe class TrayAuto
         public uint WaitHint;
         public uint ProcessId;
         public uint ServiceFlags;
-    }
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct ProcessEntry
-    {
-        public uint Size;
-        public uint Usage;
-        public uint ProcessId;
-        public nuint DefaultHeapId;
-        public uint ModuleId;
-        public uint Threads;
-        public uint ParentProcessId;
-        public int PriorityClassBase;
-        public uint Flags;
-        public fixed char ExecutableFile[ExecutableNameCharacters];
     }
 
     // Whether this launcher shows the icon. Called once, by the launcher that would host it.
@@ -103,7 +83,7 @@ internal static unsafe class TrayAuto
     }
 
     // True when the Task Scheduler service's process is an ancestor, directly or through the
-    // script its task runs. Each link must be older than its child, so a reused pid ends the walk.
+    // script its task runs.
     private static bool UnderScheduler()
     {
         var scheduler = SchedulerProcessId();
@@ -112,33 +92,8 @@ internal static unsafe class TrayAuto
             return false;
         }
 
-        var parents = ParentProcessIds();
-        var current = (uint) Environment.ProcessId;
-        var created = CreationTime(current) ?? long.MaxValue;
-        for (var depth = 0; depth < MaximumAncestors && parents.TryGetValue(current, out var parent); depth++)
-        {
-            if (parent == 0 || parent == current)
-            {
-                return false;
-            }
-
-            var parentCreated = CreationTime(parent);
-            if (parent == scheduler)
-            {
-                // The service's process may refuse even a limited query; its pid cannot be reused while it runs.
-                return parentCreated is null || parentCreated <= created;
-            }
-
-            if (parentCreated is null || parentCreated > created)
-            {
-                return false;
-            }
-
-            current = parent;
-            created = parentCreated.Value;
-        }
-
-        return false;
+        // The service's process may refuse even a limited query; its pid cannot be reused while it runs.
+        return ProcessAncestry.Of((uint) Environment.ProcessId, scheduler).Contains(scheduler);
     }
 
     private static uint SchedulerProcessId()
@@ -180,66 +135,9 @@ internal static unsafe class TrayAuto
         }
     }
 
-    private static Dictionary<uint, uint> ParentProcessIds()
-    {
-        Dictionary<uint, uint> parents = [];
-        var snapshot = CreateToolhelp32Snapshot(SnapshotProcesses, 0);
-        if (snapshot == -1)
-        {
-            return parents;
-        }
-
-        try
-        {
-            ProcessEntry entry = new()
-            {
-                Size = (uint) sizeof(ProcessEntry)
-            };
-            for (var more = Process32First(snapshot, ref entry); more; more = Process32Next(snapshot, ref entry))
-            {
-                parents[entry.ProcessId] = entry.ParentProcessId;
-            }
-        }
-        finally
-        {
-            Native.CloseHandle(snapshot);
-        }
-
-        return parents;
-    }
-
-    private static long? CreationTime(uint processId)
-    {
-        var process = Native.OpenProcess(ProcessQueryLimitedInformation, false, processId);
-        if (process == 0)
-        {
-            return null;
-        }
-
-        try
-        {
-            return GetProcessTimes(process, out var creation, out _, out _, out _) ? creation : null;
-        }
-        finally
-        {
-            Native.CloseHandle(process);
-        }
-    }
-
     [DllImport(Kernel32Library, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ProcessIdToSessionId(uint processId, out uint sessionId);
-    [DllImport(Kernel32Library, SetLastError = true)]
-    private static extern nint CreateToolhelp32Snapshot(uint flags, uint processId);
-    [DllImport(Kernel32Library, EntryPoint = "Process32FirstW", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool Process32First(nint snapshot, ref ProcessEntry entry);
-    [DllImport(Kernel32Library, EntryPoint = "Process32NextW", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool Process32Next(nint snapshot, ref ProcessEntry entry);
-    [DllImport(Kernel32Library, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetProcessTimes(nint process, out long creation, out long exit, out long kernel, out long user);
     [DllImport(Advapi32Library, EntryPoint = "OpenSCManagerW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern nint OpenSCManager(string? machine, string? database, uint access);
     [DllImport(Advapi32Library, EntryPoint = "OpenServiceW", CharSet = CharSet.Unicode, SetLastError = true)]
