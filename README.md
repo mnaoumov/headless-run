@@ -85,4 +85,4 @@ All notable changes to this project will be documented in the [CHANGELOG](./CHAN
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE), copyright (c) 2026 Michael Naumov (aka Mykhailo Naumov).
