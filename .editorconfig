@@ -8,7 +8,14 @@ charset = utf-8
 end_of_line = lf
 trim_trailing_whitespace = true
 csharp_new_line_before_open_brace = all
-csharp_preserve_single_line_blocks = false
+# true, because dotnet format splits { get; set; } on false. The resharper_ keys below still expand every other block.
+csharp_preserve_single_line_blocks = true
+resharper_keep_existing_declaration_block_arrangement = false
+resharper_keep_existing_embedded_block_arrangement = false
+resharper_keep_existing_enum_arrangement = false
+resharper_place_abstract_accessorholder_on_single_line = true
+resharper_place_simple_accessor_on_single_line = false
+resharper_place_simple_anonymousmethod_on_single_line = false
 csharp_preserve_single_line_statements = false
 csharp_prefer_braces = true:error
 dotnet_diagnostic.IDE0011.severity = error

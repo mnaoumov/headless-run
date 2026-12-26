@@ -8,7 +8,7 @@
 
 ## L1. C# coding standards
 
-Use Allman braces on separate lines and expand every control-flow body, including single-statement bodies. Do not keep multiple statements or compact type/method bodies on one line. Apply the same standards to integration fixtures. The root `.editorconfig` defines formatting and requires braces; builds enforce the brace diagnostic.
+Use Allman braces on separate lines and expand every control-flow body, including single-statement bodies. Do not keep multiple statements or compact type/method bodies on one line; an auto-property (`{ get; set; }`) does stay on one line. Apply the same standards to integration fixtures. The root `.editorconfig` defines formatting and requires braces; builds enforce the brace diagnostic. It sets `csharp_preserve_single_line_blocks = true`, because `dotnet format` splits auto-properties when that is `false`; so `dotnet format` passes a compact method body, and `scripts/check-csharp-style.ps1` is what rejects it.
 
 Declare one variable per declaration and put each declaration on its own line, including fields, constants and locals that share a type. `scripts/check-csharp-style.ps1` checks the C# syntax tree for combined declarations, compact/non-Allman blocks and declarations/statements sharing a line. It uses Roslyn bundled with PowerShell 7 and runs before every integration verification; comments and string literals are not scanned as code.
 
