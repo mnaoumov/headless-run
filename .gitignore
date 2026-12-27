@@ -9,3 +9,5 @@ node_modules/
 docs/dist/
 docs/src/generated-sidebar.json
 docs/public/og/
+
+.env
