@@ -5,18 +5,24 @@
   "description": "The documentation site of headless-run. The launcher itself is built with .NET; see AGENTS.md.",
   "type": "module",
   "scripts": {
-    "check:dependencies": "jiti scripts/check-dependencies.ts",
-    "docs:build": "jiti scripts/docs-build.ts",
-    "docs:dev": "jiti scripts/docs-dev.ts",
-    "docs:preview": "jiti scripts/docs-preview.ts"
+    "check:dependencies": "node scripts/check-dependencies.ts",
+    "docs:build": "node scripts/docs-build.ts",
+    "docs:dev": "node scripts/docs-dev.ts",
+    "docs:preview": "node scripts/docs-preview.ts"
+  },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "onFail": "error",
+      "version": ">=24.12.0"
+    }
   },
   "devDependencies": {
     "@astrojs/markdown-satteri": "^0.4.4",
     "@astrojs/starlight": "^0.43.2",
-    "@mnaoumov/typescript-dev-toolkit": "^13.3.0",
+    "@mnaoumov/typescript-dev-toolkit": "^18.0.1",
     "@resvg/resvg-js": "^2.6.2",
     "astro": "^7.4.0",
-    "jiti": "^2.7.0",
     "satori": "^0.33.5",
     "satteri": "^0.10.5"
   },
