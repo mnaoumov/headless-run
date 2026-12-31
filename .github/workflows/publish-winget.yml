@@ -1,0 +1,45 @@
+name: Publish to winget
+
+# Opens a pull request to microsoft/winget-pkgs that adds one published release to the `mnaoumov.headless-run` package.
+# release.yml calls it after every release. Run it by hand to send a release that has not reached winget yet:
+#   gh workflow run publish-winget.yml --ref main -f tag=vX.Y.Z
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag of the published release, such as v2.1.0
+        required: true
+        type: string
+    secrets:
+      WINGET_TOKEN:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of the published release, such as v2.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      HAS_WINGET_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
+    steps:
+      - name: Report a missing token
+        if: env.HAS_WINGET_TOKEN != 'true'
+        run: echo '::warning::The WINGET_TOKEN secret is not set, so this release was not sent to winget.'
+      # The token is a classic personal access token with the `public_repo` scope: GITHUB_TOKEN and fine-grained tokens
+      # cannot open a pull request in microsoft/winget-pkgs. The branch goes to the mnaoumov/winget-pkgs fork.
+      - name: Open the winget-pkgs pull request
+        if: env.HAS_WINGET_TOKEN == 'true'
+        uses: vedantmgoyal9/winget-releaser@v2
+        with:
+          identifier: mnaoumov.headless-run
+          installers-regex: '\.exe$'
+          release-tag: ${{ inputs.tag }}
+          token: ${{ secrets.WINGET_TOKEN }}
