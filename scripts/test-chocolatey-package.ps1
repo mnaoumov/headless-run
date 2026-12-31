@@ -44,8 +44,8 @@ function Assert-That([bool] $Condition, [string] $Message) {
     Write-Host "ok: $Message"
 }
 
-function Get-MachinePathEntry {
-    [Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | Where-Object { $_.TrimEnd('\') -eq $installedFolder }
+function Get-PathEntry([string] $Scope) {
+    [Environment]::GetEnvironmentVariable('Path', $Scope) -split ';' | Where-Object { $_.TrimEnd('\') -eq $installedFolder }
 }
 
 function Invoke-Choco([string[]] $Arguments) {
@@ -64,7 +64,7 @@ function Assert-Installed([string] $Step) {
     $expected = (Get-FileHash -LiteralPath (Join-Path -Path $ReleaseDirectory -ChildPath "headless-run-$rid.exe")).Hash
     Assert-That ((Get-FileHash -LiteralPath $launcher).Hash -eq $expected) "${Step}: headless-run.exe is the $rid executable"
     Assert-That (-not (Test-Path -Path $shim)) "${Step}: no shim"
-    Assert-That (@(Get-MachinePathEntry).Count -eq 1) "${Step}: PATH holds the folder once"
+    Assert-That (@(Get-PathEntry -Scope Machine).Count -eq 1) "${Step}: PATH holds the folder once"
 
     # A batch file waits for a windowless program and gets its exit code, as a shim would not.
     $batch = Join-Path -Path $output -ChildPath 'call.cmd'
@@ -93,6 +93,9 @@ Invoke-Choco @('upgrade', 'headless-run', "--version=$Version", "--source=$outpu
 Assert-Installed 'upgrade'
 $installedNuspec = Get-Content -LiteralPath (Join-Path -Path $env:ChocolateyInstall -ChildPath 'lib/headless-run/headless-run.nuspec') -Raw
 Assert-That ($installedNuspec.Contains("<releaseNotes>https://github.com/mnaoumov/headless-run/releases/tag/v$Version</releaseNotes>")) 'upgrade: the release notes link names the version'
+# An unelevated install writes the user's PATH, and an elevated uninstall must clear that entry too.
+[Environment]::SetEnvironmentVariable('Path', "$([Environment]::GetEnvironmentVariable('Path', 'User'));$installedFolder", 'User')
 Invoke-Choco @('uninstall', 'headless-run')
 Assert-That (-not (Test-Path -LiteralPath $installedFolder)) 'uninstall: the folder is gone'
-Assert-That (@(Get-MachinePathEntry).Count -eq 0) 'uninstall: the PATH entry is gone'
+Assert-That (@(Get-PathEntry -Scope Machine).Count -eq 0) 'uninstall: the machine PATH entry is gone'
+Assert-That (@(Get-PathEntry -Scope User).Count -eq 0) 'uninstall: the user PATH entry is gone'
