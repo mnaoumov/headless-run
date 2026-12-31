@@ -59,13 +59,22 @@ jobs:
       # The token is a classic personal access token with the `public_repo` scope: GITHUB_TOKEN and fine-grained tokens
       # cannot open a pull request in microsoft/winget-pkgs. The branch goes to the mnaoumov/winget-pkgs fork, where the
       # last command deletes the branches of merged pull requests.
+      # When winget-pkgs changed a workflow file that the fork does not have yet, GitHub refuses this token both the sync
+      # and the new branch, because it has no `workflow` scope. That scope would open the workflows of every public
+      # repository of the owner, so the fork is synced with another login instead, and the error below says how.
       - name: Open the winget-pkgs pull request
         if: env.HAS_WINGET_TOKEN == 'true' && !inputs.dry-run
         env:
           GITHUB_TOKEN: ${{ secrets.WINGET_TOKEN }}
           KOMAC_FORK_OWNER: ${{ github.repository_owner }}
         run: |
-          ./komac sync-fork
-          ./komac update mnaoumov.headless-run --version "${TAG#v}" --submit \
-            --urls "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"/headless-run-win-{x64,x86,arm64}.exe
+          fork_synced=true
+          ./komac sync-fork || fork_synced=false
+          if ! ./komac update mnaoumov.headless-run --version "${TAG#v}" --submit \
+            --urls "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG"/headless-run-win-{x64,x86,arm64}.exe; then
+            if [ "$fork_synced" = false ]; then
+              echo "::error::This release was not sent to winget, because the $KOMAC_FORK_OWNER/winget-pkgs fork is behind and this token could not sync it. With a gh login that has the workflow scope, run: gh repo sync $KOMAC_FORK_OWNER/winget-pkgs && gh run rerun $GITHUB_RUN_ID --failed -R $GITHUB_REPOSITORY"
+            fi
+            exit 1
+          fi
           ./komac cleanup --only-merged || echo '::warning::The merged branches of the winget-pkgs fork were not deleted.'
