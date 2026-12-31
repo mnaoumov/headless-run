@@ -91,6 +91,8 @@ Invoke-Choco @('install', 'headless-run', '--version=0.0.1', "--source=$output")
 Assert-Installed 'install'
 Invoke-Choco @('upgrade', 'headless-run', "--version=$Version", "--source=$output")
 Assert-Installed 'upgrade'
+$installedNuspec = Get-Content -LiteralPath (Join-Path -Path $env:ChocolateyInstall -ChildPath 'lib/headless-run/headless-run.nuspec') -Raw
+Assert-That ($installedNuspec.Contains("<releaseNotes>https://github.com/mnaoumov/headless-run/releases/tag/v$Version</releaseNotes>")) 'upgrade: the release notes link names the version'
 Invoke-Choco @('uninstall', 'headless-run')
 Assert-That (-not (Test-Path -LiteralPath $installedFolder)) 'uninstall: the folder is gone'
 Assert-That (@(Get-MachinePathEntry).Count -eq 0) 'uninstall: the PATH entry is gone'
