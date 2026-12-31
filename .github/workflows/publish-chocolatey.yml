@@ -1,0 +1,56 @@
+name: Publish to Chocolatey
+
+# Packs one published release as the `headless-run` package and pushes it to https://community.chocolatey.org.
+# release.yml calls it after every release. Run it by hand to send a release that has not reached Chocolatey yet, or to
+# send a corrected package while that version is still in moderation:
+#   gh workflow run publish-chocolatey.yml --ref main -f tag=vX.Y.Z
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: The tag of the published release, such as v2.1.0
+        required: true
+        type: string
+    secrets:
+      CHOCOLATEY_API_KEY:
+        required: false
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The tag of the published release, such as v2.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    env:
+      HAS_CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY != '' }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download the released executables
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: gh release download $env:TAG --pattern 'headless-run-win-*' --dir release
+      - name: Pack
+        shell: pwsh
+        run: ./scripts/pack-chocolatey.ps1 -Version $env:TAG.Substring(1) -ReleaseDirectory release
+      - name: Install, run, upgrade and uninstall the package
+        shell: pwsh
+        run: ./scripts/test-chocolatey-package.ps1 -Version $env:TAG.Substring(1) -ReleaseDirectory release
+      - name: Report a missing API key
+        if: env.HAS_CHOCOLATEY_API_KEY != 'true'
+        shell: pwsh
+        run: Write-Output '::warning::The CHOCOLATEY_API_KEY secret is not set, so this release was not sent to Chocolatey.'
+      - name: Push the package
+        if: env.HAS_CHOCOLATEY_API_KEY == 'true'
+        env:
+          CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+        shell: pwsh
+        run: choco push "artifacts/chocolatey/headless-run.$($env:TAG.Substring(1)).nupkg" --source https://push.chocolatey.org/ --api-key $env:CHOCOLATEY_API_KEY

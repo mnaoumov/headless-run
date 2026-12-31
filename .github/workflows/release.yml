@@ -88,3 +88,10 @@ jobs:
       tag: ${{ github.ref_name }}
     secrets:
       WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+  chocolatey:
+    needs: release
+    uses: ./.github/workflows/publish-chocolatey.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
