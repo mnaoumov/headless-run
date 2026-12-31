@@ -57,3 +57,21 @@ jobs:
       - name: Test native x86 executable
         shell: pwsh
         run: ./scripts/test.ps1 -Launcher ./artifacts/win-x86/headless-run.exe
+  # Installs, runs, upgrades and uninstalls the Chocolatey package, built from the latest release's executables.
+  chocolatey:
+    strategy:
+      matrix:
+        runner:
+          - windows-latest
+          - windows-11-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test the Chocolatey package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = gh release view --json tagName --jq .tagName
+          gh release download $tag --pattern 'headless-run-win-*' --dir release
+          ./scripts/test-chocolatey-package.ps1 -Version $tag.Substring(1) -ReleaseDirectory release

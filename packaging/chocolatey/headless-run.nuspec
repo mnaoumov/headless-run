@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- scripts/pack-chocolatey.ps1 packs this from a staging folder and passes `version`. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>headless-run</id>
+    <version>$version$</version>
+    <title>Headless Run</title>
+    <authors>Michael Naumov</authors>
+    <owners>mnaoumov</owners>
+    <projectUrl>https://mnaoumov.dev/headless-run/</projectUrl>
+    <projectSourceUrl>https://github.com/mnaoumov/headless-run</projectSourceUrl>
+    <packageSourceUrl>https://github.com/mnaoumov/headless-run/tree/main/packaging/chocolatey</packageSourceUrl>
+    <docsUrl>https://mnaoumov.dev/headless-run/guides/getting-started/</docsUrl>
+    <bugTrackerUrl>https://github.com/mnaoumov/headless-run/issues</bugTrackerUrl>
+    <licenseUrl>https://github.com/mnaoumov/headless-run/blob/main/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <iconUrl>https://cdn.jsdelivr.net/gh/mnaoumov/headless-run@1533f35905507d487036916729433b330146f4c1/docs/src/assets/logo.svg</iconUrl>
+    <copyright>Copyright (c) 2026 Michael Naumov</copyright>
+    <tags>headless-run console hidden window task-scheduler cli foss</tags>
+    <summary>Runs a Windows console program without a console window and returns its exit code.</summary>
+    <description><![CDATA[Runs a Windows console program without a console window, keeps its exact command line, and returns its exit code. Designed for Task Scheduler and background automation.
+
+- Runs programs and scripts: `.exe`, `.ps1`, `.cmd`, `.py`, `.js`, `.ts` and more, each under its own interpreter.
+- Writes standard output and standard error to files.
+- Stops the whole process tree on a timeout, or when the launcher is stopped.
+- Can show a tray icon with the job's output, run a job elevated, and write one event per run to the Windows Application log.
+
+Usage: `headless-run.exe [options] -- <program> [arguments...]`
+
+For a scheduled task, set **Program/script** to `C:\ProgramData\chocolatey\lib\headless-run\tools\headless-run.exe`. The path stays the same across upgrades. If Chocolatey is installed in another folder, use `lib\headless-run\tools\headless-run.exe` in that folder.
+
+The package adds its `tools` folder to `PATH` and creates no Chocolatey shim. A shim opens a console window, does not wait for the job, and does not return its exit code.]]></description>
+    <releaseNotes>https://github.com/mnaoumov/headless-run/releases/tag/v$version$</releaseNotes>
+    <dependencies>
+      <!-- Uninstall-ChocolateyPath is new in 2.3.0. -->
+      <dependency id="chocolatey" version="2.3.0" />
+    </dependencies>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>
