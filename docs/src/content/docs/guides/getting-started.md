@@ -18,6 +18,14 @@ scoop install mnaoumov/headless-run
 
 For a scheduled task, `~\scoop\apps\headless-run\current\headless-run.exe` is the full path to use, and it stays the same across `scoop update`.
 
+With [Chocolatey](https://community.chocolatey.org/packages/headless-run), from an elevated terminal:
+
+```powershell
+choco install headless-run
+```
+
+For a scheduled task, the full path to use is `C:\ProgramData\chocolatey\lib\headless-run\tools\headless-run.exe`, and it stays the same across `choco upgrade`. The package adds that folder to `PATH`, so open a new terminal before you call `headless-run` by name.
+
 Or download `headless-run-win-x64.exe`, `headless-run-win-x86.exe` or `headless-run-win-arm64.exe` from [Releases](https://github.com/mnaoumov/headless-run/releases), verify it against the adjacent `.sha256` file, and rename it to `headless-run.exe` in a directory on `PATH`.
 
 The binaries are unsigned; Windows may ask you to confirm a downloaded executable.
