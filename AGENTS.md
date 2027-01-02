@@ -2,6 +2,12 @@
 
 `headless-run` is a Windows-subsystem launcher built with C# and .NET 10. It forwards the raw child command line through documented Win32 APIs. Keep the child tail opaque: only launcher options before `--` may be parsed. The one read of the tail is the program token's extension, which picks the engine: a native executable gets the tail unchanged, and a script gets `"<interpreter>" <engine arguments> <tail>`, with the tail in one quote pair for `cmd` (`quoteCommand`). Never re-quote or split the tail for any engine; a host that reads options after the script (`dotnet run`, `dotnet fsi`) is left out of the built-in table for that reason.
 
+## Filing an issue (for AI agents and humans)
+
+Open issues through the [issue forms](https://github.com/mnaoumov/headless-run/issues/new/choose), not as blank issues.
+
+Filing from the CLI or the API (`gh issue create --body`, or an AI agent filing for you) skips the form, and `gh issue create --template` cannot load an issue form. In that case, open the matching form in [`.github/ISSUE_TEMPLATE/`](https://github.com/mnaoumov/headless-run/tree/HEAD/.github/ISSUE_TEMPLATE), copy every field as a `### <label>` heading in the form's order, and fill in each one. Always state the version you used and your operating system.
+
 ## Engines and config
 
 `Engines.cs` holds the built-in engine table as data, flattened into the same git-style keys a config file has (`engine.<name>.path|arguments|extensions|quoteCommand`, `extension.<ext>`), so built-in and user engines go through one path: layers built-in, `%ProgramData%`, `%APPDATA%`, `--config`, last key wins. `Config.cs` reads and validates a file with `JsonDocument` and edits it with `JsonNode` (key order kept, AOT-safe; no reflection serializer). `ConfigCommand.cs` is the `config` subcommand, recognised only as the first argument. Adding an engine is one row in `BuiltInEngines.Rows`, a default in `Defaults` when it should own an extension, a case in the integration test's engine table (skipped when the interpreter is missing), and a row in the engine table of the docs site's `programs-and-scripts.md` page. The tests point `APPDATA` and `ProgramData` at the temporary root for every launcher they start; never let a test read or write the machine's own config.
