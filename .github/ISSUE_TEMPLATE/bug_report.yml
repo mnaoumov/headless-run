@@ -1,0 +1,82 @@
+name: Bug report
+description: Report a bug and help improve headless-run
+title: "[BUG] Don't forget to write a meaningful title"
+labels: bug
+assignees: mnaoumov
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## Bug report
+
+        > [!WARNING]
+        >
+        > Incomplete, vague, or poorly described bug reports will be closed.
+        >
+        > Write the bug report in English, even when the bug concerns another language or a translation. All attachments must be in English too. Exception: examples and attachments that show a problem with non-English text. Non-English bug reports may be closed.
+  - type: textarea
+    attributes:
+      label: Description
+      description: A clear and concise description of the bug. Include any relevant details.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: Provide a step-by-step description, with the whole command line exactly as you typed it or as the scheduled task holds it.
+      placeholder: |
+        1. Run `headless-run.exe --timeout 30m -- "C:\Scripts\nightly.ps1" -Verbose`
+        2. Notice that '...'
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected behavior
+      description: What did you expect to happen?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Actual behavior
+      description: What actually happened? Include error messages if available.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Version
+      description: Output of `headless-run --version`. ⚠️ Must be the latest version. If not, explain why above.
+      placeholder: 2.1.0
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Started from
+      description: What starts headless-run. For a shell, name it and its version.
+      placeholder: Task Scheduler, PowerShell 7.6, cmd, another program, ...
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Installed with
+      placeholder: Scoop, Chocolatey or a download from Releases
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Operating system
+      description: The Windows version, and the architecture of the machine.
+      placeholder: Windows 11, x64
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Attachments
+      description: Screenshots, output files, the exported scheduled task or a script that helps reproduce the bug.
+      placeholder: Drag and drop files here.
+  - type: checkboxes
+    attributes:
+      label: Confirmations
+      description: Ensure the following conditions are met
+      options:
+        - label: I have checked the repository's issues and haven't found any similar bugs
+          required: true
